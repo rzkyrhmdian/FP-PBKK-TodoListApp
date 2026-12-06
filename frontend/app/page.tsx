@@ -27,7 +27,7 @@ export default function Home() {
       setIsLoggedIn(true)
       setCurrentPage("dashboard")
     } catch (error) {
-      console.error("[v0] Login failed:", error)
+      console.error("Login failed:", error)
       alert(error instanceof Error ? error.message : "Login gagal. Silakan coba lagi.")
     }
   }
@@ -38,7 +38,7 @@ export default function Home() {
       alert("Registrasi berhasil! Silakan login.")
       setCurrentPage("login")
     } catch (error) {
-      console.error("[v0] Register failed:", error)
+      console.error("Register failed:", error)
       alert(error instanceof Error ? error.message : "Registrasi gagal. Silakan coba lagi.")
     }
   }
@@ -47,7 +47,7 @@ export default function Home() {
     try {
       await apiClient.logout()
     } catch (error) {
-      console.error("[v0] Logout error:", error)
+      console.error("Logout error:", error)
     }
     setIsLoggedIn(false)
     setCurrentPage("login")

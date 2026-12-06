@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
-import { PrismaService } from './../src/prisma.service';
+import { PrismaService } from './../src/prisma/prisma.service';
 import { MailService } from './../src/mail/mail.service';
 import { SchedulerService } from './../src/scheduler/scheduler.service';
 import { existsSync, unlinkSync, writeFileSync, mkdirSync } from 'fs';
@@ -23,7 +23,7 @@ describe('Todo App E2E Tests - Complete Coverage', () => {
   let todoWithImageId: string;
 
   const mockMailService = {
-    sendTodoReminder: jest.fn().mockResolvedValue(true),
+    sendTodoReminder: jest.fn().mockResolvedValue({ success: true, mocked: true }),
     sendDailySummary: jest.fn().mockResolvedValue(true),
   };
 
@@ -42,18 +42,30 @@ describe('Todo App E2E Tests - Complete Coverage', () => {
     await app.init();
     prisma = app.get<PrismaService>(PrismaService);
     schedulerService = app.get<SchedulerService>(SchedulerService);
-  });
+
+    // Bersihkan sisa data test sebelumnya jika ada
+    await prisma.todo.deleteMany({
+      where: { user: { username: { in: ['usera', 'userb'] } } },
+    });
+    await prisma.user.deleteMany({
+      where: { username: { in: ['usera', 'userb'] } },
+    });
+  }, 30000);
 
   afterAll(async () => {
     if (prisma) {
-      await prisma.todo.deleteMany();
-      await prisma.user.deleteMany();
+      await prisma.todo.deleteMany({
+        where: { user: { username: { in: ['usera', 'userb'] } } },
+      });
+      await prisma.user.deleteMany({
+        where: { username: { in: ['usera', 'userb'] } },
+      });
     }
 
     if (app) {
       await app.close();
     }
-  });
+  }, 15000);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -287,23 +299,35 @@ describe('Todo App E2E Tests - Complete Coverage', () => {
         .expect(400);
     });
 
-    it('/todos (GET) - search & filter & includes public from others', async () => {
-      // User B should see user A's public todo when searching 'Public'
-      const resB = await request(app.getHttpServer())
+    it('/todos (GET) - isolates personal todos and /todos/public exposes community feed', async () => {
+      // User B should NOT see user A's todos in personal GET /todos
+      const resBPersonal = await request(app.getHttpServer())
         .get('/todos')
+        .query({ search: 'Public' })
+        .set('Authorization', `Bearer ${accessTokenB}`)
+        .expect(200);
+
+      expect(Array.isArray(resBPersonal.body.data)).toBe(true);
+      expect(resBPersonal.body.data.some((t: any) => t.id === publicTodoIdA)).toBe(false);
+
+      // User B SHOULD see user A's public todo in GET /todos/public
+      const resBPublic = await request(app.getHttpServer())
+        .get('/todos/public')
         .query({ search: 'Public', priority: 'medium' })
         .set('Authorization', `Bearer ${accessTokenB}`)
         .expect(200);
 
-      expect(Array.isArray(resB.body.data)).toBe(true);
-      expect(resB.body.data.some((t: any) => t.id === publicTodoIdA)).toBe(true);
-      const resB2 = await request(app.getHttpServer())
-        .get('/todos')
+      expect(Array.isArray(resBPublic.body.data)).toBe(true);
+      expect(resBPublic.body.data.some((t: any) => t.id === publicTodoIdA)).toBe(true);
+
+      // Private todos must never leak into /todos/public
+      const resBPrivate = await request(app.getHttpServer())
+        .get('/todos/public')
         .query({ search: 'Private' })
         .set('Authorization', `Bearer ${accessTokenB}`)
         .expect(200);
 
-      const foundPrivate = resB2.body.data.some((t: any) => t.id === todoIdA);
+      const foundPrivate = resBPrivate.body.data.some((t: any) => t.id === todoIdA);
       expect(foundPrivate).toBe(false);
     });
 
@@ -669,28 +693,62 @@ describe('Todo App E2E Tests - Complete Coverage', () => {
     });
   });
 
-  describe('4. User Story 8: Email Reminders (Email)', () => {
-    it('SchedulerService - handleDailyReminders should call mail service', async () => {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      tomorrow.setHours(12, 0, 0, 0);
+  describe('4. User Story 8: Email Reminders, Calendar Range, & Profile (/users/me)', () => {
+    it('/users/me (GET & PATCH) - get profile stats and update name', async () => {
+      const profileRes = await request(app.getHttpServer())
+        .get('/users/me')
+        .set('Authorization', `Bearer ${accessTokenA}`)
+        .expect(200);
 
-      await request(app.getHttpServer())
+      expect(profileRes.body.user.username).toBe('usera');
+      expect(profileRes.body.stats).toHaveProperty('totalTodos');
+
+      const updateRes = await request(app.getHttpServer())
+        .patch('/users/me')
+        .set('Authorization', `Bearer ${accessTokenA}`)
+        .send({ name: 'User A Updated' })
+        .expect(200);
+
+      expect(updateRes.body.user.name).toBe('User A Updated');
+    });
+
+    it('/todos (GET) - calendar date range filtering (startDate & endDate) and sorting', async () => {
+      const today = new Date();
+      const start = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+      const end = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().split('T')[0];
+
+      const res = await request(app.getHttpServer())
+        .get('/todos')
+        .query({ startDate: start, endDate: end, sortBy: 'dueDate', sortOrder: 'asc' })
+        .set('Authorization', `Bearer ${accessTokenA}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body.data)).toBe(true);
+    });
+
+    it('SchedulerService - triggerReminders should call mail service and mark reminderSent=true', async () => {
+      const soon = new Date(Date.now() + 6 * 60 * 60 * 1000);
+
+      const created = await request(app.getHttpServer())
         .post('/todos')
         .set('Authorization', `Bearer ${accessTokenA}`)
         .send({
-          title: 'Task Due Tomorrow',
+          title: 'Task Due Soon',
           description: 'Should trigger reminder',
           priority: 'high',
-          dueDate: tomorrow.toISOString(),
+          dueDate: soon.toISOString(),
           category: 'Urgent',
           isPublic: false,
         })
         .expect(201);
 
-      await schedulerService.handleDailyReminders();
+      const result = await schedulerService.triggerReminders();
 
       expect(mockMailService.sendTodoReminder).toHaveBeenCalled();
+      expect(result.sent).toBeGreaterThanOrEqual(1);
+
+      const updatedTodo = await prisma.todo.findUnique({ where: { id: created.body.id } });
+      expect(updatedTodo?.reminderSent).toBe(true);
     });
   });
 });

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import ImageModal from "@/components/ui/ImageModal"
 import { ArrowLeft, User, Mail, Calendar, FileText } from "lucide-react"
-import { apiClient } from "@/lib/api-client"
+import { apiClient, getAssetUrl } from "@/lib/api-client"
 
 interface UserData {
   id: string
@@ -39,9 +39,6 @@ export function UserProfile({ user, onBack }: UserProfileProps) {
   const [error, setError] = useState<string | null>(null)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
 
-
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-
   useEffect(() => {
     loadUserTodos()
   }, [user.id])
@@ -53,7 +50,7 @@ export function UserProfile({ user, onBack }: UserProfileProps) {
       const data = await apiClient.getUserPublicTodos(user.id)
       setTodos(data || [])
     } catch (err) {
-      console.error("[v0] Error loading user todos:", err)
+      console.error("Error loading user todos:", err)
       setError(err instanceof Error ? err.message : "Failed to load user todos")
     } finally {
       setIsLoading(false)
@@ -195,9 +192,9 @@ export function UserProfile({ user, onBack }: UserProfileProps) {
                   {todo.imagePath && (
                     <div className="mt-4 rounded-lg overflow-hidden border border-border/50 bg-muted/30">
                       <img
-                        src={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"}/${todo.imagePath}`}
+                        src={getAssetUrl(todo.imagePath)}
                         alt={todo.title}
-                        onClick={() => setSelectedImage(`${apiUrl}/${todo.imagePath}`)}
+                        onClick={() => setSelectedImage(getAssetUrl(todo.imagePath))}
                         className="w-full h-48 object-cover hover:scale-105 transition-transform duration-500 cursor-pointer"
                         loading="lazy"
                       />

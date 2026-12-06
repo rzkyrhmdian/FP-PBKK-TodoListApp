@@ -1,32 +1,44 @@
-import { Type, Transform } from 'class-transformer';
-import { 
-  IsBoolean, 
-  IsDate, 
-  IsEnum, 
-  IsInt, 
-  IsOptional, 
-  IsString, 
-  Min 
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
 } from 'class-validator';
 import { TodoPriority } from './create-todo.dto';
 
 export class TodoFilterDto {
-  // User Story: "Search tasks by title"
+  @ApiPropertyOptional({
+    example: 'PBKK',
+    description: 'Kata kunci pencarian judul atau deskripsi tugas',
+  })
   @IsOptional()
   @IsString()
   search?: string;
 
-  // User Story: "Filter by priority"
+  @ApiPropertyOptional({
+    enum: TodoPriority,
+    description: 'Filter berdasarkan tingkat prioritas',
+  })
   @IsOptional()
   @IsEnum(TodoPriority)
   priority?: TodoPriority;
 
-  // User Story: "Filter by category"
+  @ApiPropertyOptional({
+    example: 'Kuliah',
+    description: 'Filter berdasarkan kategori',
+  })
   @IsOptional()
   @IsString()
   category?: string;
 
-  // User Story: "Filter by status" (completed/incomplete)
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Filter berdasarkan status penyelesaian (true/false)',
+  })
   @IsOptional()
   @IsBoolean()
   @Transform(({ value }) => {
@@ -36,7 +48,10 @@ export class TodoFilterDto {
   })
   isCompleted?: boolean;
 
-  // User Story: "Filter by visibility" (public/private)
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Filter berdasarkan visibilitas publik/pribadi (true/false)',
+  })
   @IsOptional()
   @IsBoolean()
   @Transform(({ value }) => {
@@ -46,39 +61,59 @@ export class TodoFilterDto {
   })
   isPublic?: boolean;
 
-  // User Story: "Filter by due date"
+  @ApiPropertyOptional({
+    example: '2026-12-10',
+    description: 'Filter tenggat pada tanggal tertentu (YYYY-MM-DD)',
+  })
   @IsOptional()
   @IsString()
   dueDate?: string;
 
-  // User Story: "Calendar date range filtering" (Fase 1.3)
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'Batas awal rentang tanggal kalender (YYYY-MM-DD atau ISO)',
+  })
   @IsOptional()
   @IsString()
   startDate?: string;
 
+  @ApiPropertyOptional({
+    example: '2026-12-31',
+    description: 'Batas akhir rentang tanggal kalender (YYYY-MM-DD atau ISO)',
+  })
   @IsOptional()
   @IsString()
   endDate?: string;
 
-  // User Story: "Sorting options" (Fase 1.3)
+  @ApiPropertyOptional({
+    example: 'dueDate',
+    enum: ['dueDate', 'createdAt', 'updatedAt', 'title', 'priority'],
+    description: 'Kolom pengurutan hasil query',
+  })
   @IsOptional()
   @IsString()
-  sortBy?: string; // 'dueDate' | 'createdAt' | 'priority' | 'title'
+  sortBy?: string;
 
+  @ApiPropertyOptional({
+    example: 'asc',
+    enum: ['asc', 'desc'],
+    description: 'Arah pengurutan (asc atau desc)',
+  })
   @IsOptional()
   @IsString()
-  sortOrder?: 'asc' | 'desc'; // Default 'desc'
+  sortOrder?: 'asc' | 'desc';
 
-  // User Story: "List all tasks with pagination"
+  @ApiPropertyOptional({ example: 1, default: 1, minimum: 1 })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Type(() => Number)
-  page?: number = 1; // Default page 1
+  page?: number = 1;
 
+  @ApiPropertyOptional({ example: 10, default: 10, minimum: 1 })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Type(() => Number)
-  limit?: number = 10; // Default 10 item per halaman
+  limit?: number = 10;
 }

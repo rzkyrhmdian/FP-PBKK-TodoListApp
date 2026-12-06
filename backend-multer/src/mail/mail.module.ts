@@ -10,27 +10,30 @@ import { MailService } from './mail.service';
   imports: [
     MailerModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: async (config: ConfigService) => ({
-        transport: {
-          host: config.get('MAIL_HOST'),
-          port: 465, 
-          secure: true,
-          auth: {
-            user: config.get('MAIL_USER'),
-            pass: config.get('MAIL_PASS'),
+      useFactory: async (config: ConfigService) => {
+        const port = Number(config.get('MAIL_PORT') || 465);
+        return {
+          transport: {
+            host: config.get('MAIL_HOST'),
+            port,
+            secure: port === 465,
+            auth: {
+              user: config.get('MAIL_USER'),
+              pass: config.get('MAIL_PASS'),
+            },
           },
-        },
-        defaults: {
-          from: `"No Reply" <${config.get('MAIL_FROM')}>`,
-        },
-        template: {
-          dir: join(__dirname, 'templates'), 
-          adapter: new HandlebarsAdapter(),
-          options: {
-            strict: true,
+          defaults: {
+            from: `"TodoFlow Reminder" <${config.get('MAIL_FROM')}>`,
           },
-        },
-      }),
+          template: {
+            dir: join(__dirname, 'templates'),
+            adapter: new HandlebarsAdapter(),
+            options: {
+              strict: true,
+            },
+          },
+        };
+      },
       inject: [ConfigService],
     }),
   ],

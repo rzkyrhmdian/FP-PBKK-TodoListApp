@@ -24,22 +24,25 @@ export function UserSearch({ onBack }: UserSearchProps) {
   const [users, setUsers] = useState<UserData[]>([])
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [hasSearched, setHasSearched] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) {
       setUsers([])
+      setHasSearched(false)
       setError(null)
       return
     }
 
     try {
       setIsLoading(true)
+      setHasSearched(true)
       setError(null)
       const results = await apiClient.searchUsers(searchQuery)
       setUsers(results || [])
     } catch (err) {
-      console.error("[v0] Error searching users:", err)
+      console.error("Error searching users:", err)
       setError(err instanceof Error ? err.message : "Failed to search users")
       setUsers([])
     } finally {
@@ -105,9 +108,9 @@ export function UserSearch({ onBack }: UserSearchProps) {
       )}
 
       {/* Results */}
-      {!isLoading && searchQuery && users.length === 0 && !error && (
+      {!isLoading && hasSearched && users.length === 0 && !error && (
         <Card className="p-8 border-border/50 text-center">
-          <p className="text-muted-foreground">Mencari User...</p>
+          <p className="text-muted-foreground">Pengguna dengan kata kunci &quot;{searchQuery}&quot; tidak ditemukan.</p>
         </Card>
       )}
 

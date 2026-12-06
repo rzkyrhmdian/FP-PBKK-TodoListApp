@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Request } from 'express';
@@ -5,12 +6,12 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class RtStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
-  constructor() {
+  constructor(private configService: ConfigService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      
-      secretOrKey: process.env.JWT_REFRESH_SECRET || 'rahasia_refresh_aman', 
-      
+      secretOrKey:
+        configService.get<string>('JWT_REFRESH_SECRET') ||
+        'todoflow_dev_refresh_secret',
       passReqToCallback: true,
     });
   }

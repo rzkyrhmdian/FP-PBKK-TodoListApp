@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import ImageModal from "@/components/ui/ImageModal"
 import { useState } from "react"
+import { getAssetUrl } from "@/lib/api-client"
 
 interface Todo {
   id: string
@@ -34,7 +35,6 @@ interface TodoItemProps {
 
 export function TodoItem({ todo, currentUserId, onToggle, onEdit, onDelete }: TodoItemProps) {
   const [previewImg, setPreviewImg] = useState<string | null>(null)
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 
   const isOwnTodo = todo.userId === currentUserId
@@ -125,9 +125,9 @@ export function TodoItem({ todo, currentUserId, onToggle, onEdit, onDelete }: To
             {todo.imagePath && (
               <div className="mt-4 rounded-lg overflow-hidden border border-border/50 bg-muted/30">
                       <img
-                        src={`${apiUrl}/${todo.imagePath}`}
+                        src={getAssetUrl(todo.imagePath)}
                         alt={todo.title}
-                        onClick={() => setPreviewImg(`${apiUrl}/${todo.imagePath}`)}
+                        onClick={() => setPreviewImg(getAssetUrl(todo.imagePath))}
                         className="w-full h-48 object-cover hover:scale-105 transition-transform duration-500 cursor-pointer"
                         loading="lazy"
                       />

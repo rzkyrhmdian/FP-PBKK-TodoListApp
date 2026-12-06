@@ -3,8 +3,7 @@ import {
   NotFoundException, 
   ForbiddenException 
 } from '@nestjs/common';
-import * as Prisma from '@prisma/client';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';

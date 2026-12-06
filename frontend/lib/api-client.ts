@@ -1,4 +1,15 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+).replace(/\/+$/, "")
+
+export function getAssetUrl(assetPath?: string | null): string {
+  if (!assetPath) return ""
+  if (assetPath.startsWith("http://") || assetPath.startsWith("https://")) {
+    return assetPath
+  }
+  const normalized = assetPath.startsWith("/") ? assetPath.slice(1) : assetPath
+  return `${API_URL}/${normalized}`
+}
 
 interface AuthResponse {
   access_token: string
@@ -145,9 +156,14 @@ class ApiClient {
 
   async logout() {
     try {
-      console.log("User logged out")
-    } catch (error) {
-      console.error("Logout error:", error)
+      if (this.accessToken) {
+        await fetch(`${API_URL}/auth/logout`, {
+          method: "POST",
+          headers: this.getHeaders(true),
+        })
+      }
+    } catch {
+      // Abaikan error jaringan saat logout, tetap bersihkan sesi lokal
     } finally {
       this.clearTokens()
     }
@@ -353,23 +369,21 @@ class ApiClient {
     const params = new URLSearchParams()
     if (search) params.append("search", search)
 
-    const response = await fetch(`${API_URL}/users/search?${params.toString()}`, {
+    const data = await this.fetchWithAuth(`${API_URL}/users/search?${params.toString()}`, {
       method: "GET",
       headers: this.getHeaders(true),
     })
 
-    const data = await this.handleResponse(response)
     return Array.isArray(data) ? data : data.users || []
   }
 
   // Todo endpoints for public todos
   async getUserPublicTodos(userId: string): Promise<Todo[]> {
-    const response = await fetch(`${API_URL}/users/${userId}/todos`, {
+    const data = await this.fetchWithAuth(`${API_URL}/users/${userId}/todos`, {
       method: "GET",
       headers: this.getHeaders(true),
     })
 
-    const data = await this.handleResponse(response)
     return Array.isArray(data) ? data : data.todos || []
   }
 

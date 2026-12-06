@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
-import { apiClient } from "@/lib/api-client"
+import { apiClient, getAssetUrl } from "@/lib/api-client"
 
 interface Todo {
   id: string
@@ -52,7 +52,7 @@ export function TodoForm({ onSubmit, initialData, isSubmitting }: TodoFormProps)
         setImagePreview(imagePath)
         setImageFile(file)
       } catch (err) {
-        console.error("[v0] Image upload error:", err)
+        console.error("Image upload error:", err)
         setError(err instanceof Error ? err.message : "Failed to upload image")
       } finally {
         setIsUploadingImage(false)
@@ -60,9 +60,22 @@ export function TodoForm({ onSubmit, initialData, isSubmitting }: TodoFormProps)
     }
   }
 
-  const handleRemoveImage = () => {
+  const handleRemoveImage = async () => {
+    const currentPath = imagePreview
     setImageFile(null)
     setImagePreview("")
+
+    // Hapus file baru yang diunggah tapi batal digunakan agar tidak menjadi orphan file
+    if (currentPath && currentPath !== initialData?.imagePath) {
+      const filename = currentPath.split("/").pop()
+      if (filename) {
+        try {
+          await apiClient.deleteUploadedFile(filename)
+        } catch {
+          // Abaikan bila file sudah dibersihkan
+        }
+      }
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -86,7 +99,7 @@ export function TodoForm({ onSubmit, initialData, isSubmitting }: TodoFormProps)
       }
       await onSubmit(todoData as Omit<Todo, "id" | "createdAt" | "updatedAt" | "userId">)
     } catch (err) {
-      console.error("[v0] Form submit error:", err)
+      console.error("Form submit error:", err)
       setError(err instanceof Error ? err.message : "Failed to submit form")
     }
   }
@@ -183,11 +196,7 @@ export function TodoForm({ onSubmit, initialData, isSubmitting }: TodoFormProps)
       {imagePreview && (
         <div className="space-y-2">
           <img
-            src={
-              imagePreview.startsWith("http") 
-                ? imagePreview 
-                : `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"}/${imagePreview.startsWith("/") ? imagePreview.slice(1) : imagePreview}`
-            }
+            src={getAssetUrl(imagePreview)}
             alt="Preview"
             className="w-full h-40 object-cover rounded-md"
           />
