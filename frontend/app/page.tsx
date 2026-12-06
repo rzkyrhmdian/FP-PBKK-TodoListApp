@@ -1,18 +1,21 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Loader2 } from "lucide-react"
 import { LoginPage } from "@/components/auth/login-page"
 import { RegisterPage } from "@/components/auth/register-page"
 import { TodoDashboard } from "@/components/todo/todo-dashboard"
 import { apiClient } from "@/lib/api-client"
 
 export default function Home() {
-  const [currentPage, setCurrentPage] = useState<"login" | "register" | "dashboard">("login")
+  const [currentPage, setCurrentPage] = useState<
+    "login" | "register" | "dashboard"
+  >("login")
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [loginNotice, setLoginNotice] = useState<string | null>(null)
 
   useEffect(() => {
-    // Check if user is already logged in
     const user = localStorage.getItem("currentUser")
     if (user && apiClient.isAuthenticated()) {
       setIsLoggedIn(true)
@@ -22,25 +25,21 @@ export default function Home() {
   }, [])
 
   const handleLogin = async (username: string, password: string) => {
-    try {
-      await apiClient.login(username, password)
-      setIsLoggedIn(true)
-      setCurrentPage("dashboard")
-    } catch (error) {
-      console.error("Login failed:", error)
-      alert(error instanceof Error ? error.message : "Login gagal. Silakan coba lagi.")
-    }
+    await apiClient.login(username, password)
+    setLoginNotice(null)
+    setIsLoggedIn(true)
+    setCurrentPage("dashboard")
   }
 
-  const handleRegister = async (email: string, username: string, name: string, password: string) => {
-    try {
-      await apiClient.register(email, username, name, password)
-      alert("Registrasi berhasil! Silakan login.")
-      setCurrentPage("login")
-    } catch (error) {
-      console.error("Register failed:", error)
-      alert(error instanceof Error ? error.message : "Registrasi gagal. Silakan coba lagi.")
-    }
+  const handleRegister = async (
+    email: string,
+    username: string,
+    name: string,
+    password: string
+  ) => {
+    await apiClient.register(email, username, name, password)
+    setLoginNotice("Registrasi berhasil! Silakan masuk dengan akun barumu.")
+    setCurrentPage("login")
   }
 
   const handleLogout = async () => {
@@ -55,10 +54,10 @@ export default function Home() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          <p className="mt-2 text-muted-foreground">Loading...</p>
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center text-slate-500">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+          <p className="mt-2.5 text-sm font-medium">Memuat TodoFlow...</p>
         </div>
       </div>
     )
@@ -68,10 +67,20 @@ export default function Home() {
     return (
       <>
         {currentPage === "login" && (
-          <LoginPage onLogin={handleLogin} onSwitchToRegister={() => setCurrentPage("register")} />
+          <LoginPage
+            onLogin={handleLogin}
+            notice={loginNotice}
+            onSwitchToRegister={() => {
+              setLoginNotice(null)
+              setCurrentPage("register")
+            }}
+          />
         )}
         {currentPage === "register" && (
-          <RegisterPage onRegister={handleRegister} onSwitchToLogin={() => setCurrentPage("login")} />
+          <RegisterPage
+            onRegister={handleRegister}
+            onSwitchToLogin={() => setCurrentPage("login")}
+          />
         )}
       </>
     )

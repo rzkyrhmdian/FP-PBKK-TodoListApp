@@ -186,7 +186,7 @@ class ApiClient {
   }
 
   // Todo endpoints
-  async createTodo(todo: Omit<Todo, "id" | "createdAt" | "updatedAt" | "userId">) {
+  async createTodo(todo: Omit<Todo, "id" | "createdAt" | "updatedAt" | "userId" | "completed">) {
     return this.fetchWithAuth(`${API_URL}/todos`, {
       method: "POST",
       headers: this.getHeaders(true),

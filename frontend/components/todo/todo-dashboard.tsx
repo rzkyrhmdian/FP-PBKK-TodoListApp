@@ -1,455 +1,599 @@
 "use client"
-import { useEffect, useState, useMemo } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { LogOut, Plus, List, Search } from "lucide-react"
-import { UserSearch } from "../user/user-search"
-import { TodoForm } from "./todo-form"
-import { TodoList } from "./todo-list"
-import { apiClient } from "@/lib/api-client"
 
-interface Todo {
-  id: string
-  title: string
-  description?: string
-  completed: boolean
-  imagePath?: string
-  dueDate?: string
-  priority: string
-  category?: string
-  isPublic: boolean
-  userId: string
-  user?: {
-    id: string
-    username: string
-  }
-  createdAt: string
-  updatedAt: string
-}
+import { useCallback, useEffect, useMemo, useState } from "react"
+import {
+  CalendarDays,
+  CheckCircle2,
+  ListTodo,
+  LogOut,
+  Plus,
+  Search,
+} from "lucide-react"
+import { apiClient } from "@/lib/api-client"
+import {
+  TodoItemData,
+  UserSummary,
+  getUserInitials,
+} from "@/lib/todo-utils"
+import { TodoList } from "./todo-list"
+import { TodoForm, TodoSubmitPayload } from "./todo-form"
+import { CalendarDeadlineView } from "../calendar/calendar-deadline-view"
+import { UserSearch } from "../user/user-search"
+import { UserProfileModal } from "../user/user-profile-modal"
+import { ConfirmDialog } from "../ui/confirm-dialog"
+import ImageModal from "../ui/ImageModal"
 
 interface TodoDashboardProps {
   onLogout: () => Promise<void>
 }
 
+interface ToastItem {
+  id: number
+  message: string
+  type: "success" | "info" | "error"
+}
+
 export function TodoDashboard({ onLogout }: TodoDashboardProps) {
-  const [currentPage, setCurrentPage] = useState("list")
-  const [todos, setTodos] = useState<Todo[]>([])
-  const [page, setPage] = useState<number>(1)
-  const [lastPage, setLastPage] = useState<number>(1)
-  const [totalCount, setTotalCount] = useState<number>(0)
-  const [completedCount, setCompletedCount] = useState<number>(0)
-  const [pendingCount, setPendingCount] = useState<number>(0)
+  const [activeTab, setActiveTab] = useState<
+    "list" | "calendar" | "create" | "users"
+  >("list")
+
+  // Data state
+  const [todos, setTodos] = useState<TodoItemData[]>([])
+  const [page, setPage] = useState(1)
+  const [lastPage, setLastPage] = useState(1)
+  const [totalFiltered, setTotalFiltered] = useState(0)
+  const [stats, setStats] = useState({ total: 0, completed: 0, pending: 0 })
+  const [knownCategories, setKnownCategories] = useState<string[]>([])
+
+  // Filter state
   const [searchQuery, setSearchQuery] = useState("")
-  const [filterPriority, setFilterPriority] = useState("all")
-  const [filterStatus, setFilterStatus] = useState("all")
-  const [filterCategory, setFilterCategory] = useState("all")
-  const [filterVisibility, setFilterVisibility] = useState("all")
-  const [filterDueDate, setFilterDueDate] = useState("")
-  const [editingTodoId, setEditingTodoId] = useState<string | null>(null)
+  const [visibilityFilter, setVisibilityFilter] = useState("all")
+  const [priorityFilter, setPriorityFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [categoryFilter, setCategoryFilter] = useState("all")
+  const [dateFilter, setDateFilter] = useState("")
+
+  // UI state
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [editingTodo, setEditingTodo] = useState<TodoItemData | null>(null)
+  const [prefillDate, setPrefillDate] = useState("")
+  const [selectedUser, setSelectedUser] = useState<UserSummary | null>(null)
+  const [previewImg, setPreviewImg] = useState<string | null>(null)
+  const [toasts, setToasts] = useState<ToastItem[]>([])
+  const [calendarRefreshSignal, setCalendarRefreshSignal] = useState(0)
+  const [todoPendingDelete, setTodoPendingDelete] =
+    useState<TodoItemData | null>(null)
+  const [isDeletingTodo, setIsDeletingTodo] = useState(false)
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
-  useEffect(() => {
-    loadTodos()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const currentUser = apiClient.getCurrentUser()
+  const displayName = currentUser?.name || currentUser?.username || "Pengguna"
+  const userInitials = getUserInitials(currentUser?.name, currentUser?.username)
+
+  const showToast = useCallback(
+    (message: string, type: "success" | "info" | "error" = "success") => {
+      const id = Date.now() + Math.random()
+      setToasts((prev) => [...prev, { id, message, type }])
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id))
+      }, 3200)
+    },
+    []
+  )
+
+  // Ambil statistik global dari /users/me agar kartu statistik selalu akurat walau filter aktif
+  const loadGlobalStats = useCallback(async () => {
+    try {
+      const profile = await apiClient.getProfile()
+      if (profile?.stats) {
+        setStats({
+          total: profile.stats.totalTodos,
+          completed: profile.stats.completedTodos,
+          pending: profile.stats.pendingTodos,
+        })
+      }
+    } catch {
+      // fallback ditangani dari meta GET /todos
+    }
   }, [])
 
-  const loadTodos = async (pageToLoad: number = page) => {
-    try {
-      setIsLoading(true)
-      setError(null)
+  const loadTodos = useCallback(
+    async (pageToLoad: number = page) => {
+      try {
+        setIsLoading(true)
+        const isCompletedFilter =
+          statusFilter === "all"
+            ? undefined
+            : statusFilter === "completed"
+            ? true
+            : false
 
-      const isCompletedFilter =
-        filterStatus === "all" ? undefined : filterStatus === "completed" ? true : false
+        const isPublicFilter =
+          visibilityFilter === "all"
+            ? undefined
+            : visibilityFilter === "public"
+            ? true
+            : false
 
-      const isPublicFilter =
-        filterVisibility === "all" ? undefined : filterVisibility === "public" ? true : false
+        const res = await apiClient.getTodos({
+          search: searchQuery.trim() || undefined,
+          priority: priorityFilter === "all" ? undefined : priorityFilter,
+          category: categoryFilter === "all" ? undefined : categoryFilter,
+          isPublic: isPublicFilter,
+          isCompleted: isCompletedFilter,
+          dueDate: dateFilter || undefined,
+          page: pageToLoad,
+          limit: 10,
+        })
 
-      
-      const res = await apiClient.getTodos({
-        search: searchQuery || undefined,
-        priority: filterPriority === "all" ? undefined : filterPriority,
-        category: filterCategory === "all" ? undefined : filterCategory,
-        isPublic: isPublicFilter,
-        isCompleted: isCompletedFilter,
-        dueDate: filterDueDate || undefined,
-        page: pageToLoad,
-        limit: 10,
-      })
+        const items: TodoItemData[] = res?.data || []
+        setTodos(items)
+        setPage(res?.meta?.page || pageToLoad)
+        setLastPage(res?.meta?.lastPage || 1)
+        setTotalFiltered(res?.meta?.total ?? items.length)
 
+        // Kumpulkan kategori unik yang pernah dimuat agar dropdown kategori tidak menghilang saat difilter
+        setKnownCategories((prev) => {
+          const merged = new Set(prev)
+          items.forEach((t) => {
+            if (t.category) merged.add(t.category)
+          })
+          return Array.from(merged)
+        })
 
-      setTodos(res.data)
-      setPage(res.meta?.page || pageToLoad)
-      setLastPage(res.meta?.lastPage || 1)
-      setTotalCount(res.meta?.total || 0)
-      setCompletedCount(res.meta?.completedCount || 0)
-      setPendingCount(res.meta?.pendingCount || 0)
-    } catch (err) {
-      console.error("Error loading todos:", err)
-      setError(err instanceof Error ? err.message : "Failed to load todos")
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  // Get all unique categories
-  const categories = useMemo(() => {
-    return Array.from(new Set(todos.filter((t) => t.category).map((t) => t.category)))
-  }, [todos])
+        // Jika belum ada filter aktif, sinkronkan statistik langsung dari meta
+        if (
+          !searchQuery.trim() &&
+          visibilityFilter === "all" &&
+          priorityFilter === "all" &&
+          statusFilter === "all" &&
+          categoryFilter === "all" &&
+          !dateFilter &&
+          res?.meta
+        ) {
+          setStats({
+            total: res.meta.total ?? items.length,
+            completed: res.meta.completedCount ?? 0,
+            pending: res.meta.pendingCount ?? 0,
+          })
+        }
+      } catch (err) {
+        console.error("Error loading todos:", err)
+        showToast(
+          err instanceof Error ? err.message : "Gagal memuat daftar todo",
+          "error"
+        )
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [
+      page,
+      searchQuery,
+      visibilityFilter,
+      priorityFilter,
+      statusFilter,
+      categoryFilter,
+      dateFilter,
+      showToast,
+    ]
+  )
 
   useEffect(() => {
-    setPage(1)
-    loadTodos(1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, filterPriority, filterStatus, filterCategory, filterVisibility, filterDueDate])
+    loadGlobalStats()
+  }, [loadGlobalStats])
 
-  const handleSubmit = async (todo: Omit<Todo, "id" | "createdAt" | "updatedAt" | "userId">) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1)
+      loadTodos(1)
+    }, 180)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    searchQuery,
+    visibilityFilter,
+    priorityFilter,
+    statusFilter,
+    categoryFilter,
+    dateFilter,
+  ])
+
+  const hasActiveFilter = useMemo(
+    () =>
+      searchQuery.trim() !== "" ||
+      visibilityFilter !== "all" ||
+      priorityFilter !== "all" ||
+      statusFilter !== "all" ||
+      categoryFilter !== "all" ||
+      dateFilter !== "",
+    [
+      searchQuery,
+      visibilityFilter,
+      priorityFilter,
+      statusFilter,
+      categoryFilter,
+      dateFilter,
+    ]
+  )
+
+  const resetFilters = () => {
+    setSearchQuery("")
+    setVisibilityFilter("all")
+    setPriorityFilter("all")
+    setStatusFilter("all")
+    setCategoryFilter("all")
+    setDateFilter("")
+  }
+
+  const handleOpenCreate = (dateKey = "") => {
+    setEditingTodo(null)
+    setPrefillDate(dateKey)
+    setActiveTab("create")
+  }
+
+  const handleEditTodo = (todo: TodoItemData) => {
+    setEditingTodo(todo)
+    setPrefillDate("")
+    setActiveTab("create")
+  }
+
+  const handleSubmitTodo = async (payload: TodoSubmitPayload) => {
     try {
       setIsSubmitting(true)
-      setError(null)
-
-      if (editingTodoId) {
-        // Update todo
-        await apiClient.updateTodo(editingTodoId, todo)
-        setTodos((prev) =>
-          prev.map((t) =>
-            t.id === editingTodoId
-              ? {
-                  ...t,
-                  ...todo,
-                }
-              : t,
-          ),
-        )
-        setEditingTodoId(null)
+      if (editingTodo) {
+        await apiClient.updateTodo(editingTodo.id, payload)
+        showToast(`"${payload.title}" berhasil diperbarui!`, "success")
       } else {
-        // Create new todo
-        const newTodo = await apiClient.createTodo(todo)
-        setTodos((prev) => [newTodo, ...prev])
+        const { completed: _unused, ...createPayload } = payload
+        await apiClient.createTodo(createPayload)
+        showToast("Todo baru berhasil ditambahkan!", "success")
       }
 
-      setCurrentPage("list")
-    } catch (err) {
-      console.error("Error submitting todo:", err)
-      setError(err instanceof Error ? err.message : "Failed to submit todo")
+      setEditingTodo(null)
+      setPrefillDate("")
+      setActiveTab("list")
+      setCalendarRefreshSignal((n) => n + 1)
+      await Promise.all([loadTodos(1), loadGlobalStats()])
     } finally {
       setIsSubmitting(false)
     }
   }
 
   const handleToggleTodo = async (id: string) => {
+    const existing = todos.find((t) => t.id === id)
+    const nextCompleted = existing ? !existing.completed : true
+
+    // Optimistic update jika item berada di halaman aktif
+    if (existing) {
+      setTodos((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, completed: nextCompleted } : t))
+      )
+      setStats((prev) => ({
+        ...prev,
+        completed: Math.max(0, prev.completed + (nextCompleted ? 1 : -1)),
+        pending: Math.max(0, prev.pending + (nextCompleted ? -1 : 1)),
+      }))
+    }
+
     try {
-      const todo = todos.find((t) => t.id === id)
-      if (todo) {
-        await apiClient.updateTodo(id, { completed: !todo.completed })
-        setTodos((prev) => prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)))
-      }
+      const targetTodo = existing ?? (await apiClient.getTodoById(id))
+      await apiClient.updateTodo(id, { completed: !targetTodo.completed })
+      setCalendarRefreshSignal((n) => n + 1)
+      await loadGlobalStats()
     } catch (err) {
       console.error("Error toggling todo:", err)
-      setError(err instanceof Error ? err.message : "Failed to update todo")
+      showToast("Gagal memperbarui status todo", "error")
+      await Promise.all([loadTodos(page), loadGlobalStats()])
     }
   }
 
-  const handleDeleteTodo = async (id: string) => {
-    if (confirm("Hapus todo ini?")) {
-      try {
-        await apiClient.deleteTodo(id)
-        setTodos((prev) => prev.filter((t) => t.id !== id))
-      } catch (err) {
-        console.error("Error deleting todo:", err)
-        setError(err instanceof Error ? err.message : "Failed to delete todo")
-      }
-    }
+  const handleRequestDeleteTodo = (todo: TodoItemData) => {
+    setTodoPendingDelete(todo)
   }
 
-  const handleEditTodo = (todo: Todo) => {
-    setEditingTodoId(todo.id)
-    setCurrentPage("create")
-  }
-
-  const handleLogoutClick = async () => {
+  const handleConfirmDeleteTodo = async () => {
+    if (!todoPendingDelete) return
     try {
-      await onLogout()
+      setIsDeletingTodo(true)
+      await apiClient.deleteTodo(todoPendingDelete.id)
+      setTodos((prev) => prev.filter((t) => t.id !== todoPendingDelete.id))
+      setCalendarRefreshSignal((n) => n + 1)
+      showToast(`"${todoPendingDelete.title}" berhasil dihapus`, "info")
+      setTodoPendingDelete(null)
+      await Promise.all([loadTodos(page), loadGlobalStats()])
     } catch (err) {
-      console.error("Error logging out:", err)
+      console.error("Error deleting todo:", err)
+      showToast("Gagal menghapus todo", "error")
+    } finally {
+      setIsDeletingTodo(false)
     }
   }
 
-  const user = apiClient.getCurrentUser()
+  const handleLogoutClick = () => {
+    setShowLogoutConfirm(true)
+  }
+
+  const handleConfirmLogout = async () => {
+    try {
+      setIsLoggingOut(true)
+      await onLogout()
+    } finally {
+      setIsLoggingOut(false)
+      setShowLogoutConfirm(false)
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="inline-flex items-center justify-center w-10 h-10 bg-gradient-to-br from-primary to-primary/60 rounded-xl">
-                <span className="text-lg font-bold text-primary-foreground">✓</span>
+    <div className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+      {/* STICKY TOP NAVBAR */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          {/* Kiri: Logo */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("list")}
+            className="flex items-center gap-2.5 focus:outline-none"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-200">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <span className="text-lg font-bold tracking-tight text-slate-900">
+              TodoFlow
+            </span>
+          </button>
+
+          {/* Tengah: Navigasi Segmented Pill (Desktop) */}
+          <nav className="hidden items-center gap-1 rounded-xl bg-slate-100/90 p-1 md:flex">
+            <button
+              type="button"
+              onClick={() => setActiveTab("list")}
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all ${
+                activeTab === "list"
+                  ? "bg-white text-indigo-600 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <ListTodo className="h-4 w-4" />
+              Daftar Todo
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("calendar")}
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all ${
+                activeTab === "calendar"
+                  ? "bg-white text-indigo-600 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <CalendarDays className="h-4 w-4" />
+              Kalender
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("users")}
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all ${
+                activeTab === "users"
+                  ? "bg-white text-indigo-600 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Search className="h-4 w-4" />
+              Cari User
+            </button>
+          </nav>
+
+          {/* Kanan: CTA + Profil + Logout */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => handleOpenCreate("")}
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
+                activeTab === "create"
+                  ? "bg-indigo-700 text-white ring-2 ring-indigo-500/30"
+                  : "bg-indigo-600 text-white shadow-sm shadow-indigo-200 hover:bg-indigo-700"
+              }`}
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Todo Baru</span>
+            </button>
+
+            <div className="hidden h-6 w-px bg-slate-200 sm:block" />
+
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50 py-1 pl-1 pr-2.5 sm:pr-3">
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                  {userInitials}
+                </div>
+                <span className="hidden max-w-[140px] truncate text-xs font-semibold text-slate-700 lg:block">
+                  {displayName}
+                </span>
               </div>
-              <h1 className="text-2xl font-bold text-foreground">TodoFlow</h1>
+              <button
+                type="button"
+                onClick={handleLogoutClick}
+                title="Logout"
+                className="rounded-xl p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
-            <div className="flex items-center gap-4">
-              <p className="text-sm text-muted-foreground">
-                Welcome, <span className="font-semibold text-foreground">{user?.name}</span>
-              </p>
-              <Button onClick={handleLogoutClick} variant="outline" size="sm" className="gap-2 bg-transparent hover:bg-destructive/80">
-                <LogOut size={16} />
-                Logout
-              </Button>
-            </div>
+          </div>
+        </div>
+
+        {/* Navigasi Mobile */}
+        <div className="flex border-t border-slate-100 bg-white px-4 py-2 md:hidden">
+          <div className="grid w-full grid-cols-3 gap-1.5 rounded-xl bg-slate-100/90 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("list")}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
+                activeTab === "list"
+                  ? "bg-white text-indigo-600 shadow-sm"
+                  : "text-slate-600"
+              }`}
+            >
+              <ListTodo className="h-3.5 w-3.5" />
+              Daftar Todo
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("calendar")}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
+                activeTab === "calendar"
+                  ? "bg-white text-indigo-600 shadow-sm"
+                  : "text-slate-600"
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              Kalender
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("users")}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
+                activeTab === "users"
+                  ? "bg-white text-indigo-600 shadow-sm"
+                  : "text-slate-600"
+              }`}
+            >
+              <Search className="h-3.5 w-3.5" />
+              Cari User
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {error && (
-          <Card className="mb-6 p-4 bg-destructive/10 border-destructive/20">
-            <p className="text-sm text-destructive">{error}</p>
-            <button
-              onClick={() => setError(null)}
-              className="text-xs underline mt-2 text-destructive hover:text-destructive/80"
-            >
-              Tutup
-            </button>
-          </Card>
-        )}
-
-        {/* Navigation Tabs */}
-        <div className="flex gap-4 mb-8">
-          <Button
-            onClick={() => setCurrentPage("list")}
-            className={`flex items-center gap-2 ${
-              currentPage === "list"
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-foreground hover:bg-secondary/80"
-            }`}
-          >
-            <List size={18} />
-            Daftar Todo
-          </Button>
-          <Button
-            onClick={() => {
-              setEditingTodoId(null)
-              setCurrentPage("create")
+      {/* KONTEN UTAMA BERDASARKAN TAB AKTIF */}
+      <main className="pb-16">
+        {activeTab === "list" && (
+          <TodoList
+            stats={stats}
+            todos={todos}
+            isLoading={isLoading}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            visibilityFilter={visibilityFilter}
+            setVisibilityFilter={setVisibilityFilter}
+            priorityFilter={priorityFilter}
+            setPriorityFilter={setPriorityFilter}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            categoryFilter={categoryFilter}
+            setCategoryFilter={setCategoryFilter}
+            dateFilter={dateFilter}
+            setDateFilter={setDateFilter}
+            availableCategories={knownCategories}
+            hasActiveFilter={hasActiveFilter}
+            resetFilters={resetFilters}
+            onToggleTodo={handleToggleTodo}
+            onEditTodo={handleEditTodo}
+            onDeleteTodo={handleRequestDeleteTodo}
+            onPreviewImage={(url) => setPreviewImg(url)}
+            onGoCreate={() => handleOpenCreate("")}
+            page={page}
+            lastPage={lastPage}
+            totalFiltered={totalFiltered}
+            onPageChange={(nextPage) => {
+              setPage(nextPage)
+              loadTodos(nextPage)
             }}
-            className={`flex items-center gap-2 ${
-              currentPage === "create"
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-foreground hover:bg-secondary/80"
-            }`}
-          >
-            <Plus size={18} />
-            Buat Todo Baru
-          </Button>
-
-          <Button
-            onClick={() => setCurrentPage("search")}
-            className={`flex items-center gap-2 ${
-              currentPage === "search"
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-foreground hover:bg-secondary/80"
-            }`}
-          >
-            <Search size={18} />
-            Cari User
-          </Button>
-        </div>
-
-        {/* Pages */}
-        {currentPage === "list" && (
-          <div className="space-y-6">
-            {/* Search and Filters */}
-            <Card className="p-6 border-border/50">
-              <h2 className="text-lg font-semibold text-foreground mb-4">Filter & Cari</h2>
-              <div className="space-y-4">
-                {/* Search */}
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">Cari</label>
-                  <Input
-                    type="text"
-                    placeholder="Cari berdasarkan judul atau deskripsi..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full border-2 border-border rounded-md bg-input text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all"
-                  />
-                </div>
-
-                {/* Filters Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Visibility Filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Tampilkan</label>
-                    <Select value={filterVisibility} onValueChange={setFilterVisibility}>
-                      <SelectTrigger className="w-full border-2 bg-input border-border rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all">
-                        <SelectValue placeholder="Pilih Tampilan" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all" className="focus:bg-primary focus:text-white cursor-pointer">Semua Todo</SelectItem>
-                        <SelectItem value="private" className="focus:bg-primary focus:text-white cursor-pointer">Todo Pribadi</SelectItem>
-                        <SelectItem value="public" className="focus:bg-primary focus:text-white cursor-pointer">Todo Public</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Priority Filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Prioritas</label>
-                    <Select value={filterPriority} onValueChange={setFilterPriority}>
-                      <SelectTrigger className="w-full border-2 bg-input border-border rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all">
-                        <SelectValue placeholder="Pilih Prioritas" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all" className="focus:bg-primary focus:text-white cursor-pointer">Semua Prioritas</SelectItem>
-                        <SelectItem value="high" className="focus:bg-primary focus:text-white cursor-pointer">Tinggi</SelectItem>
-                        <SelectItem value="medium" className="focus:bg-primary focus:text-white cursor-pointer">Sedang</SelectItem>
-                        <SelectItem value="low" className="focus:bg-primary focus:text-white cursor-pointer">Rendah</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Status Filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Status</label>
-                    <Select value={filterStatus} onValueChange={setFilterStatus}>
-                      <SelectTrigger className="w-full border-2 bg-input border-border rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all">
-                        <SelectValue placeholder="Pilih Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all" className="focus:bg-primary focus:text-white cursor-pointer">Semua Status</SelectItem>
-                        <SelectItem value="pending" className="focus:bg-primary focus:text-white cursor-pointer">Pending</SelectItem>
-                        <SelectItem value="completed" className="focus:bg-primary focus:text-white cursor-pointer">Selesai</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Category Filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Kategori</label>
-                    <Select value={filterCategory} onValueChange={setFilterCategory}>
-                      <SelectTrigger className="w-full bg-input border-2 border-border rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all">
-                        <SelectValue placeholder="Pilih Kategori" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all" className="focus:bg-primary focus:text-white cursor-pointer">Semua Kategori</SelectItem>
-                        <SelectItem value="Pekerjaan" className="focus:bg-primary focus:text-white cursor-pointer">Pekerjaan</SelectItem>
-                        <SelectItem value="Kuliah" className="focus:bg-primary focus:text-white cursor-pointer">Kuliah</SelectItem>
-                        <SelectItem value="Pribadi" className="focus:bg-primary focus:text-white cursor-pointer">Pribadi</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="sm:col-span-2 lg:col-span-1">
-                    <label className="block text-sm font-medium text-foreground mb-2">
-                      Tenggat Waktu
-                    </label>
-                    <div className="relative">
-                      <Input
-                        type="date"
-                        value={filterDueDate}
-                        onChange={(e) => setFilterDueDate(e.target.value)}
-                        className="w-full border-2 border-border rounded-md bg-input text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all"
-                      />
-                      {filterDueDate && (
-                        <button
-                          onClick={() => setFilterDueDate("")}
-                          className="absolute right-8 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-destructive"
-                          title="Hapus filter tanggal"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Stats */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Card className="p-6 border-border/50">
-                <p className="text-sm text-muted-foreground">Total Todo</p>
-                <p className="text-3xl font-bold text-foreground">{totalCount}</p>
-              </Card>
-              <Card className="p-6 border-border/50">
-                <p className="text-sm text-muted-foreground">Selesai</p>
-                <p className="text-3xl font-bold text-primary">{completedCount}</p>
-              </Card>
-              <Card className="p-6 border-border/50">
-                <p className="text-sm text-muted-foreground">Pending</p>
-                <p className="text-3xl font-bold text-destructive">{pendingCount}</p>
-              </Card>
-            </div>
-
-            {/* Todo List */}
-            {isLoading ? (
-              <Card className="p-8 border-border/50 text-center">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                <p className="mt-2 text-muted-foreground">Loading todos...</p>
-              </Card>
-            ) : todos.length === 0 ? (
-              <Card className="p-8 border-border/50 text-center">
-                <p className="text-muted-foreground">Tidak ada todo yang cocok</p>
-              </Card>
-            ) : (
-              <TodoList
-                todos={todos}
-                currentUserId={user?.id || ""}
-                onToggle={handleToggleTodo}
-                onDelete={handleDeleteTodo}
-                onEdit={handleEditTodo}
-              />
-            )}
-            {/* Pagination Controls */}
-            {todos.length > 0 && (
-              <div className="flex items-center justify-center gap-3 mt-6">
-                <Button
-                  onClick={() => {
-                    if (page > 1) {
-                      const next = page - 1
-                      setPage(next)
-                      loadTodos(next)
-                    }
-                  }}
-                  disabled={page <= 1}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">Page {page} of {lastPage}</span>
-                <Button
-                  onClick={() => {
-                    if (page < lastPage) {
-                      const next = page + 1
-                      setPage(next)
-                      loadTodos(next)
-                    }
-                  }}
-                  disabled={page >= lastPage}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
-          </div>
+          />
         )}
 
-        {currentPage === "create" && (
-          <Card className="p-8 border-border/50 max-w-2xl">
-            <h2 className="text-2xl font-bold text-foreground mb-6">
-              {editingTodoId ? "Edit Todo" : "Buat Todo Baru"}
-            </h2>
-            <TodoForm
-              onSubmit={handleSubmit}
-              initialData={editingTodoId ? todos.find((t) => t.id === editingTodoId) : undefined}
-              isSubmitting={isSubmitting}
-            />
-          </Card>
+        {activeTab === "calendar" && (
+          <CalendarDeadlineView
+            refreshSignal={calendarRefreshSignal}
+            onToggleTodo={handleToggleTodo}
+            onEditTodo={handleEditTodo}
+            onDeleteTodo={handleRequestDeleteTodo}
+            onCreateForDate={(dateKey) => handleOpenCreate(dateKey)}
+          />
         )}
-       {currentPage === "search" && <UserSearch onBack={() => setCurrentPage("list")} />}
+
+        {activeTab === "create" && (
+          <TodoForm
+            key={editingTodo?.id || prefillDate || "new-todo"}
+            initialDueDate={prefillDate}
+            initialData={editingTodo}
+            isSubmitting={isSubmitting}
+            onCancel={() => {
+              setEditingTodo(null)
+              setPrefillDate("")
+              setActiveTab("list")
+            }}
+            onSubmit={handleSubmitTodo}
+          />
+        )}
+
+        {activeTab === "users" && (
+          <UserSearch onSelectUser={(user) => setSelectedUser(user)} />
+        )}
       </main>
+
+      {/* MODAL PROFIL USER */}
+      {selectedUser && (
+        <UserProfileModal
+          user={selectedUser}
+          onClose={() => setSelectedUser(null)}
+          onPreviewImage={(url) => setPreviewImg(url)}
+        />
+      )}
+
+      {/* MODAL PREVIEW GAMBAR */}
+      <ImageModal src={previewImg} onClose={() => setPreviewImg(null)} />
+
+      {/* MODAL KONFIRMASI HAPUS TODO */}
+      <ConfirmDialog
+        open={!!todoPendingDelete}
+        title="Hapus Todo?"
+        description={
+          todoPendingDelete
+            ? `Tugas "${todoPendingDelete.title}" beserta lampirannya akan dihapus permanen dan tidak dapat dikembalikan.`
+            : ""
+        }
+        confirmLabel="Ya, Hapus Todo"
+        variant="danger"
+        isLoading={isDeletingTodo}
+        onConfirm={handleConfirmDeleteTodo}
+        onCancel={() => setTodoPendingDelete(null)}
+      />
+
+      {/* MODAL KONFIRMASI LOGOUT */}
+      <ConfirmDialog
+        open={showLogoutConfirm}
+        title="Keluar dari Akun?"
+        description={`Anda sedang masuk sebagai ${displayName}. Yakin ingin mengakhiri sesi sekarang?`}
+        confirmLabel="Ya, Keluar"
+        variant="logout"
+        isLoading={isLoggingOut}
+        onConfirm={handleConfirmLogout}
+        onCancel={() => setShowLogoutConfirm(false)}
+      />
+
+      {/* TOAST NOTIFICATIONS */}
+      <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg"
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                toast.type === "success"
+                  ? "bg-emerald-400"
+                  : toast.type === "error"
+                  ? "bg-rose-400"
+                  : "bg-indigo-400"
+              }`}
+            />
+            {toast.message}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

@@ -2,115 +2,163 @@
 
 import type React from "react"
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card } from "@/components/ui/card"
-import { Eye, EyeOff } from "lucide-react"
+import { CheckCircle2, Eye, EyeOff, Loader2, Lock, User } from "lucide-react"
 
 interface LoginPageProps {
   onLogin: (username: string, password: string) => Promise<void>
   onSwitchToRegister: () => void
+  notice?: string | null
 }
 
-export function LoginPage({ onLogin, onSwitchToRegister }: LoginPageProps) {
+export function LoginPage({
+  onLogin,
+  onSwitchToRegister,
+  notice = null,
+}: LoginPageProps) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (username && password) {
-      setIsLoading(true)
-      try {
-        await onLogin(username, password)
-      } finally {
-        setIsLoading(false)
-      }
+    if (!username.trim() || !password) {
+      setError("Username dan password wajib diisi.")
+      return
+    }
+
+    setIsLoading(true)
+    setError(null)
+    try {
+      await onLogin(username.trim(), password)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Login gagal. Periksa kembali username dan password Anda."
+      )
+    } finally {
+      setIsLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo & Header */}
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary to-primary/60 rounded-2xl mb-6 shadow-lg shadow-primary/20">
-            <span className="text-2xl font-bold text-primary-foreground">✓</span>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+      <div className="w-full max-w-md space-y-6">
+        {/* Brand Header */}
+        <div className="text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-200">
+            <CheckCircle2 className="h-7 w-7" />
           </div>
-          <h1 className="text-4xl font-bold text-foreground mb-2 tracking-tight">TodoFlow</h1>
-          <p className="text-muted-foreground">Kelola tugas dengan lebih produktif</p>
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
+            TodoFlow
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Kelola tugas, jadwal deadline, dan kolaborasi dengan lebih rapi
+          </p>
         </div>
 
         {/* Login Card */}
-        <Card className="p-8 shadow-2xl border-border/50 backdrop-blur-md bg-card/95">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Username Field */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-foreground">Username</label>
-              <Input
-                type="text"
-                placeholder="Masukkan username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                disabled={isLoading}
-                className="h-11 bg-input border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
-              />
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-6">
+            <h2 className="text-lg font-bold text-slate-900">Masuk ke Akun</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Gunakan username dan kata sandi akun TodoFlow Anda
+            </p>
+          </div>
+
+          {notice && (
+            <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700">
+              {notice}
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Username
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Masukkan username"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value)
+                    if (error) setError(null)
+                  }}
+                  disabled={isLoading}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
+                />
+              </div>
             </div>
 
-            {/* Password Field */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-foreground">Password</label>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Password
+              </label>
               <div className="relative">
-                <Input
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
                   type={showPassword ? "text" : "password"}
                   placeholder="Masukkan password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value)
+                    if (error) setError(null)
+                  }}
                   disabled={isLoading}
-                  className="h-11 bg-input border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all pr-10"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => setShowPassword((prev) => !prev)}
                   disabled={isLoading}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                  aria-label="Toggle password"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
 
-            {/* Submit Button */}
-            <Button
+            <button
               type="submit"
               disabled={isLoading}
-              className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 disabled:opacity-50"
             >
-              {isLoading ? "Loading..." : "Masuk ke Akun"}
-            </Button>
+              {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isLoading ? "Memproses..." : "Masuk"}
+            </button>
           </form>
 
-          {/* Divider */}
-          <div className="my-4 flex items-center gap-3">
-            <div className="flex-1 h-px bg-border/50" />
-            <span className="text-xs text-muted-foreground">atau</span>
-            <div className="flex-1 h-px bg-border/50" />
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-200" />
+            <span className="text-xs font-medium text-slate-400">atau</span>
+            <div className="h-px flex-1 bg-slate-200" />
           </div>
 
-          {/* Register Link */}
-          <Button
+          <button
             type="button"
             onClick={onSwitchToRegister}
             disabled={isLoading}
-            className="w-full h-11 bg-secondary hover:bg-secondary/80 text-foreground font-semibold transition-all disabled:opacity-50"
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
           >
             Buat Akun Baru
-          </Button>
-        </Card>
-
-        {/* Footer */}
-        <p className="text-center text-xs text-muted-foreground mt-6">Gunakan akun yang sudah terdaftar untuk login</p>
+          </button>
+        </div>
       </div>
     </div>
   )

@@ -2,17 +2,30 @@
 
 import type React from "react"
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card } from "@/components/ui/card"
-import { Eye, EyeOff } from "lucide-react"
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  User,
+} from "lucide-react"
 
 interface RegisterPageProps {
-  onRegister: (email: string, username: string, name: string, password: string) => Promise<void>
+  onRegister: (
+    email: string,
+    username: string,
+    name: string,
+    password: string
+  ) => Promise<void>
   onSwitchToLogin: () => void
 }
 
-export function RegisterPage({ onRegister, onSwitchToLogin }: RegisterPageProps) {
+export function RegisterPage({
+  onRegister,
+  onSwitchToLogin,
+}: RegisterPageProps) {
   const [email, setEmail] = useState("")
   const [username, setUsername] = useState("")
   const [name, setName] = useState("")
@@ -21,154 +34,219 @@ export function RegisterPage({ onRegister, onSwitchToLogin }: RegisterPageProps)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email || !username || !name || !password || !confirmPassword) {
-      alert("Semua field harus diisi")
+    if (
+      !email.trim() ||
+      !username.trim() ||
+      !name.trim() ||
+      !password ||
+      !confirmPassword
+    ) {
+      setError("Semua kolom wajib diisi.")
+      return
+    }
+    if (password.length < 6) {
+      setError("Password minimal terdiri dari 6 karakter.")
       return
     }
     if (password !== confirmPassword) {
-      alert("Password tidak cocok")
+      setError("Konfirmasi password tidak cocok.")
       return
     }
 
     setIsLoading(true)
+    setError(null)
     try {
-      await onRegister(email, username, name, password)
+      await onRegister(email.trim(), username.trim(), name.trim(), password)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Registrasi gagal. Silakan coba lagi."
+      )
     } finally {
       setIsLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/5 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo & Header */}
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary to-primary/60 rounded-2xl mb-6 shadow-lg shadow-primary/20">
-            <span className="text-2xl font-bold text-primary-foreground">✓</span>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+      <div className="w-full max-w-md space-y-6">
+        {/* Brand Header */}
+        <div className="text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-200">
+            <CheckCircle2 className="h-7 w-7" />
           </div>
-          <h1 className="text-4xl font-bold text-foreground mb-2 tracking-tight">Buat Akun TodoFlow</h1>
-          <p className="text-muted-foreground">Bergabung dengan TodoFlow</p>
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
+            Buat Akun TodoFlow
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Mulai atur jadwal kuliah dan pekerjaanmu secara terpusat
+          </p>
         </div>
 
         {/* Register Card */}
-        <Card className="p-8 shadow-2xl border-border/50 backdrop-blur-md bg-card/95">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
+          {error && (
+            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600">
+              {error}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Email Field */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-foreground">Email</label>
-              <Input
-                type="email"
-                placeholder="nama@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading}
-                className="h-10 bg-input border-border/50 focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition-all"
-              />
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Email
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="email"
+                  placeholder="nama@email.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (error) setError(null)
+                  }}
+                  disabled={isLoading}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
+                />
+              </div>
             </div>
 
-            {/* Full Name Field */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-foreground">Nama Lengkap</label>
-              <Input
-                type="text"
-                placeholder="Masukkan nama lengkap"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                disabled={isLoading}
-                className="h-10 bg-input border-border/50 focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition-all"
-              />
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Nama Lengkap
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Masukkan nama lengkap"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    if (error) setError(null)
+                  }}
+                  disabled={isLoading}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
+                />
+              </div>
             </div>
 
-            {/* Username Field */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-foreground">Username</label>
-              <Input
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Username
+              </label>
+              <input
                 type="text"
                 placeholder="Pilih username unik"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  setUsername(e.target.value)
+                  if (error) setError(null)
+                }}
                 disabled={isLoading}
-                className="h-10 bg-input border-border/50 focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition-all"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
               />
             </div>
 
-            {/* Password Field */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-foreground">Password</label>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Password
+              </label>
               <div className="relative">
-                <Input
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
                   type={showPassword ? "text" : "password"}
-                  placeholder="Buat password yang kuat"
+                  placeholder="Minimal 6 karakter"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value)
+                    if (error) setError(null)
+                  }}
                   disabled={isLoading}
-                  className="h-10 bg-input border-border/50 focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition-all pr-10"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => setShowPassword((prev) => !prev)}
                   disabled={isLoading}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                  aria-label="Toggle password"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
 
-            {/* Confirm Password Field */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-foreground">Konfirmasi Password</label>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Konfirmasi Password
+              </label>
               <div className="relative">
-                <Input
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
                   type={showConfirmPassword ? "text" : "password"}
                   placeholder="Ulangi password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value)
+                    if (error) setError(null)
+                  }}
                   disabled={isLoading}
-                  className="h-10 bg-input border-border/50 focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition-all pr-10"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
                   disabled={isLoading}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                  aria-label="Toggle konfirmasi password"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
                 >
-                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
 
-            {/* Submit Button */}
-            <Button
+            <button
               type="submit"
               disabled={isLoading}
-              className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 disabled:opacity-50"
             >
-              {isLoading ? "Loading..." : "Daftar Sekarang"}
-            </Button>
+              {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isLoading ? "Mendaftarkan..." : "Daftar Sekarang"}
+            </button>
           </form>
 
-          {/* Divider */}
-          <div className="my-4 flex items-center gap-3">
-            <div className="flex-1 h-px bg-border/50" />
-            <span className="text-xs text-muted-foreground">atau</span>
-            <div className="flex-1 h-px bg-border/50" />
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-200" />
+            <span className="text-xs font-medium text-slate-400">
+              sudah punya akun?
+            </span>
+            <div className="h-px flex-1 bg-slate-200" />
           </div>
 
-          {/* Login Link */}
-          <Button
+          <button
             type="button"
             onClick={onSwitchToLogin}
             disabled={isLoading}
-            className="w-full h-11 bg-secondary hover:bg-secondary/80 text-foreground font-semibold transition-all disabled:opacity-50"
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
           >
-            Sudah Punya Akun? Masuk
-          </Button>
-        </Card>
-        <p className="text-center text-xs text-muted-foreground mt-6">Buat akun dengan mendaftar untuk login</p>
+            Kembali ke Login
+          </button>
+        </div>
       </div>
     </div>
   )
