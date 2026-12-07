@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   CalendarDays,
-  CheckCircle2,
   ListTodo,
   LogOut,
   Plus,
@@ -338,9 +337,11 @@ export function TodoDashboard({ onLogout }: TodoDashboardProps) {
             onClick={() => setActiveTab("list")}
             className="flex items-center gap-2.5 focus:outline-none"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-200">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
+            <img
+              src="/todoflow_icon.svg"
+              alt="TodoFlow"
+              className="h-9 w-9 object-contain"
+            />
             <span className="text-lg font-bold tracking-tight text-slate-900">
               TodoFlow
             </span>

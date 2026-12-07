@@ -11,6 +11,11 @@ export const metadata: Metadata = {
   title: "TodoFlow - Manajemen Tugas & Kalender Deadline",
   description:
     "Aplikasi manajemen tugas modern terintegrasi dengan kalender tenggat, lampiran gambar, dan kolaborasi tugas publik.",
+  icons: {
+    icon: "/todoflow_icon.svg",
+    shortcut: "/todoflow_icon.svg",
+    apple: "/todoflow_icon.svg",
+  },
 }
 
 export default function RootLayout({

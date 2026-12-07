@@ -1,45 +1,47 @@
 # Backend TodoFlow (NestJS)
 
-Backend ini menangani autentikasi pengguna, manajemen todo, upload gambar, pencarian user, akses todo publik, serta reminder email otomatis.
+REST API *Modular Monolith* untuk aplikasi manajemen tugas multi-client **TodoFlow** (Next.js Web & React Native Mobile), dilengkapi autentikasi JWT + refresh token rotation, dokumentasi Swagger (`/api/docs`), isolasi tugas pribadi vs feed publik, filter rentang tanggal kalender, upload gambar Multer dengan pembersihan *orphan files*, serta *cron scheduler* pengingat email.
 
-## Latar Belakang
+## Tech Stack
 
-Kebutuhan utama sistem adalah menyediakan API yang aman dan terstruktur untuk aplikasi todo multi-user, sekaligus mendukung fitur kolaboratif ringan (todo publik) dan notifikasi deadline.
+- **Framework**: NestJS 11 + TypeScript
+- **ORM & Database**: Prisma ORM + SQLite (`DATABASE_URL`)
+- **Dokumentasi API**: OpenAPI / Swagger UI (`@nestjs/swagger`) di `/api/docs`
+- **Autentikasi**: Passport JWT (Access Token 15m + Refresh Token Rotation 7d) & `bcryptjs`
+- **File Upload**: Multer (khusus gambar `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, maks. 5 MB) + proteksi *path traversal* & cleanup otomatis
+- **Scheduler & Mailer**: `@nestjs/schedule`, `@nestjs-modules/mailer` (Nodemailer + Handlebars) dengan `MAIL_MOCK` & fallback otomatis
 
-## Solusi Teknis
+## Struktur Modul (`src/`)
 
-- Framework: NestJS
-- ORM: Prisma
-- Database: SQLite
-- Auth: JWT access token + refresh token
-- Upload: Multer (penyimpanan ke folder uploads)
-- Scheduler: @nestjs/schedule (cron harian)
-- Email: Nodemailer via @nestjs-modules/mailer + template Handlebars
-
-## Struktur Modul
-
-- auth: register, login, refresh token, logout
-- todos: CRUD todo + filter + pagination
-- users: pencarian user + lihat todo publik user lain
-- upload: upload file gambar untuk todo
-- scheduler: cron job reminder deadline
-- mail: service pengiriman email reminder
+- `prisma/`: Singleton `@Global() PrismaModule` & `PrismaService` (`OnModuleInit` + `OnModuleDestroy`)
+- `auth/`: Register, login, refresh token rotation, logout (JWT async config via `ConfigService`)
+- `todos/`: CRUD tugas pribadi terisolasi, feed publik (`GET /todos/public`), filter rentang tanggal kalender (`startDate`/`endDate`), dan sorting dinamis
+- `users/`: Profil & statistik akun (`GET /users/me`), update profil (`PATCH /users/me`), ganti password (`POST /users/change-password`), pencarian user, dan tugas publik user lain
+- `upload/`: Upload gambar Multer, hapus file (`DELETE /upload/:filename`), statistik storage, dan pembersihan *orphan files*
+- `scheduler/`: Cron reminder tiap jam (`0 * * * *`), pembersihan *orphan files* harian pukul `02:00 WIB`, serta endpoint trigger manual
+- `mail/`: Pengiriman email pengingat dengan mode `MAIL_MOCK=true` untuk pengembangan lokal
 
 ## Konfigurasi Environment
 
-Buat file .env di folder backend-multer:
+Salin `.env.example` menjadi `.env`:
 
 ```env
 PORT=3000
-JWT_SECRET=test_jwt_secret
+CORS_ORIGINS=http://localhost:3001,http://localhost:3000,http://localhost:8081,http://localhost:19006
+DATABASE_URL="file:./dev.db"
+
+JWT_SECRET=your-super-secret-jwt-key
+JWT_REFRESH_SECRET=your-super-secret-refresh-key
 
 MAIL_HOST=smtp.gmail.com
+MAIL_PORT=465
 MAIL_USER=your_email@gmail.com
 MAIL_PASS=your_app_password
 MAIL_FROM=your_email@gmail.com
+MAIL_MOCK=true
 ```
 
-## Instalasi dan Menjalankan
+## Instalasi & Menjalankan
 
 ```bash
 pnpm install
@@ -48,50 +50,11 @@ npx prisma db push
 pnpm run start:dev
 ```
 
-Server berjalan di http://localhost:3000
+- Server berjalan di `http://localhost:3000`
+- Swagger UI tersedia di `http://localhost:3000/api/docs`
 
-## Endpoint Utama
+## Pengujian E2E
 
-## Auth
-
-- POST /auth/register
-- POST /auth/login
-- POST /auth/refresh
-- POST /auth/logout
-
-## Todo (butuh Authorization: Bearer token)
-
-- POST /todos
-- GET /todos
-- GET /todos/:id
-- PATCH /todos/:id
-- DELETE /todos/:id
-
-## User
-
-- GET /users/search?search=...
-- GET /users/:id/todos
-
-## Upload
-
-- POST /upload
-  - Content-Type: multipart/form-data
-  - Field file: image
-
-## Filter Todo (GET /todos)
-
-Parameter query yang didukung:
-
-- search
-- priority (high|medium|low)
-- category
-- isPublic (true|false)
-- isCompleted (true|false)
-- dueDate
-- page
-
-## Reminder Email
-
-- Cron dijalankan setiap hari pukul 08:00 WIB.
-- Sistem mencari todo yang due date-nya besok dan belum selesai.
-- Jika user memiliki email, sistem mengirim email reminder otomatis.
+```bash
+pnpm run test:e2e
+```

@@ -8,13 +8,13 @@ import {
 } from 'class-validator';
 
 export class RegisterDto {
-  @ApiProperty({ example: 'rizky', description: 'Username unik' })
+  @ApiProperty({ example: 'budi', description: 'Username unik' })
   @IsNotEmpty()
   @IsString()
   username: string;
 
   @ApiProperty({
-    example: 'rizky@student.its.ac.id',
+    example: 'budi@student.its.ac.id',
     description: 'Alamat email unik',
   })
   @IsNotEmpty()
@@ -22,7 +22,7 @@ export class RegisterDto {
   email: string;
 
   @ApiPropertyOptional({
-    example: 'Rizky Rahmadian',
+    example: 'Budi Santoso',
     description: 'Nama lengkap pengguna',
   })
   @IsOptional()

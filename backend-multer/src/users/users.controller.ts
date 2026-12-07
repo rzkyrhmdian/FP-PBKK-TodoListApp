@@ -70,7 +70,7 @@ export class UsersController {
 
   @Get('search')
   @ApiOperation({ summary: 'Cari pengguna berdasarkan username, nama, atau email' })
-  @ApiQuery({ name: 'search', required: false, example: 'rizky' })
+  @ApiQuery({ name: 'search', required: false, example: 'budi' })
   searchUsers(@Query('search') search: string) {
     return this.usersService.searchUsers(search);
   }

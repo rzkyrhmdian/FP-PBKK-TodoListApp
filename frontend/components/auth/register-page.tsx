@@ -3,7 +3,6 @@
 import type React from "react"
 import { useState } from "react"
 import {
-  CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
@@ -77,9 +76,11 @@ export function RegisterPage({
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-200">
-            <CheckCircle2 className="h-7 w-7" />
-          </div>
+          <img
+            src="/todoflow_icon.svg"
+            alt="TodoFlow"
+            className="mx-auto h-16 w-16 object-contain"
+          />
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
             Buat Akun TodoFlow
           </h1>

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- Main base ribbon gradient -->
+    <linearGradient id="tf-base" x1="60" y1="260" x2="452" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3524B8"/>
+      <stop offset="32%" stop-color="#4B28CC"/>
+      <stop offset="65%" stop-color="#7B3FE4"/>
+      <stop offset="100%" stop-color="#C987FA"/>
+    </linearGradient>
+
+    <!-- Checkmark left bevel highlight -->
+    <linearGradient id="tf-check-top" x1="72" y1="224" x2="310" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A36D4"/>
+      <stop offset="45%" stop-color="#6B37E6"/>
+      <stop offset="82%" stop-color="#A64BF4"/>
+      <stop offset="100%" stop-color="#B965F8"/>
+    </linearGradient>
+
+    <!-- Deep shadowed inner wave fold -->
+    <linearGradient id="tf-mid-fold" x1="210" y1="255" x2="385" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3F21B5"/>
+      <stop offset="48%" stop-color="#6430D9"/>
+      <stop offset="100%" stop-color="#9A5BF0"/>
+    </linearGradient>
+
+    <!-- Upper crest ribbon sweep -->
+    <linearGradient id="tf-crest" x1="175" y1="230" x2="380" y2="275" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5B34DC"/>
+      <stop offset="45%" stop-color="#9447F0"/>
+      <stop offset="100%" stop-color="#B86CF8"/>
+    </linearGradient>
+
+    <!-- Flowing right tail highlight -->
+    <linearGradient id="tf-tail" x1="295" y1="330" x2="454" y2="245" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7E52E8"/>
+      <stop offset="55%" stop-color="#B778F6"/>
+      <stop offset="100%" stop-color="#E4A8FF"/>
+    </linearGradient>
+
+    <!-- Subtle top sheen on right tail -->
+    <linearGradient id="tf-tail-sheen" x1="340" y1="312" x2="452" y2="244" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A46DF2" stop-opacity="0.25"/>
+      <stop offset="60%" stop-color="#D093FB" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#EEBAFF" stop-opacity="1"/>
+    </linearGradient>
+
+    <!-- Clip path for clean outer silhouette -->
+    <clipPath id="tf-silhouette">
+      <path d="M 60 254 L 94 220 L 146 272 L 222 192 C 254 159 298 156 328 184 C 350 205 352 246 372 259 C 386 268 400 247 418 242 C 434 238 446 242 454 250 C 436 286 408 322 368 334 C 330 346 298 326 272 296 C 256 277 240 271 224 277 C 210 282 194 297 146 344 Z"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#tf-silhouette)">
+    <!-- 1. Base continuous ribbon -->
+    <path d="M 60 254 L 94 220 L 146 272 L 222 192 C 254 159 298 156 328 184 C 350 205 352 246 372 259 C 386 268 400 247 418 242 C 434 238 446 242 454 250 C 436 286 408 322 368 334 C 330 346 298 326 272 296 C 256 277 240 271 224 277 C 210 282 194 297 146 344 Z" fill="url(#tf-base)"/>
+
+    <!-- 2. Upper-left checkmark to crest facet -->
+    <path d="M 60 254 L 94 220 L 146 272 L 222 192 C 254 159 298 156 328 184 C 344 199 351 224 360 242 C 340 218 318 190 288 189 C 262 188 238 205 212 232 L 146 300 L 76 238 Z" fill="url(#tf-check-top)"/>
+
+    <!-- 3. Middle recessed wave fold (creates layered 3D ribbon depth) -->
+    <path d="M 146 312 L 214 242 C 244 211 278 196 308 214 C 334 230 344 268 370 282 C 392 293 414 274 434 252 L 456 250 C 438 292 406 330 364 338 C 324 345 294 322 268 292 C 252 273 236 268 218 278 L 146 346 Z" fill="url(#tf-mid-fold)"/>
+
+    <!-- 4. Front sweeping wave ribbon from crest into valley -->
+    <path d="M 218 196 C 254 160 298 158 328 186 C 350 207 354 246 376 260 C 394 271 410 254 426 244 C 414 264 396 290 368 296 C 338 302 320 270 298 242 C 280 219 258 214 234 228 C 216 239 196 260 146 310 L 146 272 Z" fill="url(#tf-crest)" opacity="0.92"/>
+
+    <!-- 5. Luminous right-hand tail sweep -->
+    <path d="M 318 328 C 344 340 376 334 402 310 C 424 290 440 268 454 250 C 444 241 430 238 416 243 C 398 249 384 274 366 286 C 348 298 326 306 304 316 C 309 321 313 325 318 328 Z" fill="url(#tf-tail)"/>
+
+    <!-- 6. Soft highlight strip along the outer right tail -->
+    <path d="M 352 332 C 384 328 416 298 454 250 C 446 243 436 240 426 242 C 406 266 382 308 352 332 Z" fill="url(#tf-tail-sheen)"/>
+  </g>
+</svg>

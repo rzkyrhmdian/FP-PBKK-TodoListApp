@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState } from "react"
-import { CheckCircle2, Eye, EyeOff, Loader2, Lock, User } from "lucide-react"
+import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react"
 
 interface LoginPageProps {
   onLogin: (username: string, password: string) => Promise<void>
@@ -48,12 +48,11 @@ export function LoginPage({
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-200">
-            <CheckCircle2 className="h-7 w-7" />
-          </div>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
-            TodoFlow
-          </h1>
+          <img
+            src="/todoflow_logo.svg"
+            alt="TodoFlow"
+            className="mx-auto h-28 w-auto object-contain"
+          />
           <p className="mt-1.5 text-sm text-slate-500">
             Kelola tugas, jadwal deadline, dan kolaborasi dengan lebih rapi
           </p>

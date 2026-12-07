@@ -3,7 +3,7 @@ import { IsEmail, IsOptional, IsString } from 'class-validator';
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({
-    example: 'Moh. Rizky Rahmadian',
+    example: 'Budi Santoso',
     description: 'Nama lengkap baru',
   })
   @IsOptional()
@@ -11,7 +11,7 @@ export class UpdateProfileDto {
   name?: string;
 
   @ApiPropertyOptional({
-    example: 'rizky.updated@student.its.ac.id',
+    example: 'budi.updated@student.its.ac.id',
     description: 'Alamat email baru (harus unik)',
   })
   @IsOptional()
